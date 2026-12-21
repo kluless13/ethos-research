@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from twitter_client import TwitterClient
+from twitter_client import TwitterClient, TwitterServiceDiscontinued
 
 
 def load_vouch_pairs(vouches_file: Path) -> list[dict]:
@@ -133,6 +133,8 @@ def main():
                 if (i + 1) % 50 == 0:
                     _save_results(output_file, results, errors)
                 
+            except TwitterServiceDiscontinued as exc:
+                raise SystemExit(str(exc)) from None
             except Exception as e:
                 errors.append({
                     "voucher": voucher,

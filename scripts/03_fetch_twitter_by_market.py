@@ -21,7 +21,7 @@ from collections import defaultdict
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from twitter_client import TwitterClient
+from twitter_client import TwitterClient, TwitterServiceDiscontinued
 
 
 def load_data(data_dir: Path) -> tuple[list, dict]:
@@ -163,6 +163,8 @@ def main():
                     if (j + 1) % 5 == 0:
                         print(f"   Checked {j+1}/{len(vouchers)} vouchers...")
                     
+                except TwitterServiceDiscontinued as exc:
+                    raise SystemExit(str(exc)) from None
                 except Exception as e:
                     print(f"   ❌ Error @{voucher}: {e}")
                 

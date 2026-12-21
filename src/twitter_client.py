@@ -14,6 +14,10 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+class TwitterServiceDiscontinued(RuntimeError):
+    """A permanent outage, not evidence about a pair of accounts."""
+
+
 class TwitterClient:
     """Client for TwitterAPI.io"""
     
@@ -36,6 +40,16 @@ class TwitterClient:
         url = f"{self.BASE_URL}{endpoint}"
         response = self._client.get(url, params=params)
         self._request_count += 1
+        if response.status_code == 410:
+            try:
+                error = response.json()
+            except ValueError:
+                error = None
+            if isinstance(error, dict) and error.get("code") == "service_discontinued":
+                raise TwitterServiceDiscontinued(
+                    "TwitterAPI.io returned 410 service_discontinued. "
+                    "Stopping analysis because relationship data is unavailable."
+                )
         response.raise_for_status()
         return response.json()
     
@@ -156,6 +170,8 @@ class TwitterClient:
             result["voucher_mentions_vouchee"] = v_to_e["count"] > 0
             result["interaction_count"] += v_to_e["count"]
             time.sleep(0.15)
+        except TwitterServiceDiscontinued:
+            raise
         except Exception:
             pass
         
@@ -164,6 +180,8 @@ class TwitterClient:
             result["vouchee_mentions_voucher"] = e_to_v["count"] > 0
             result["interaction_count"] += e_to_v["count"]
             time.sleep(0.15)
+        except TwitterServiceDiscontinued:
+            raise
         except Exception:
             pass
         
@@ -173,11 +191,15 @@ class TwitterClient:
         try:
             result["voucher_follows_vouchee"] = self.check_follow_quick(voucher, vouchee)
             time.sleep(0.15)
+        except TwitterServiceDiscontinued:
+            raise
         except Exception:
             pass
         
         try:
             result["vouchee_follows_voucher"] = self.check_follow_quick(vouchee, voucher)
+        except TwitterServiceDiscontinued:
+            raise
         except Exception:
             pass
         

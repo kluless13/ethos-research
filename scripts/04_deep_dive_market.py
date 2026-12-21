@@ -24,7 +24,7 @@ from typing import Optional
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from twitter_client import TwitterClient
+from twitter_client import TwitterClient, TwitterServiceDiscontinued
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -72,6 +72,8 @@ def get_user_profile(client: TwitterClient, username: str) -> Optional[dict]:
     try:
         result = client.get_user_info(username)
         return result.get("data", {})
+    except TwitterServiceDiscontinued:
+        raise
     except Exception as e:
         print(f"    ⚠️  Could not get profile for @{username}: {e}")
         return None
@@ -118,6 +120,8 @@ def get_interaction_details(client: TwitterClient, from_user: str, to_user: str)
                 result["most_recent"] = max(dates)
                 result["oldest"] = min(dates)
         
+    except TwitterServiceDiscontinued:
+        raise
     except Exception as e:
         result["error"] = str(e)
     
@@ -379,12 +383,16 @@ def main():
             # Check follow relationships
             try:
                 voucher_result["voucher_follows_target"] = client.check_follow_quick(voucher_handle, username)
+            except TwitterServiceDiscontinued:
+                raise
             except:
                 pass
             time.sleep(0.15)
             
             try:
                 voucher_result["target_follows_voucher"] = client.check_follow_quick(username, voucher_handle)
+            except TwitterServiceDiscontinued:
+                raise
             except:
                 pass
             time.sleep(0.1)
@@ -489,5 +497,8 @@ def _save_results(output_file: Path, results: dict):
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except TwitterServiceDiscontinued as exc:
+        raise SystemExit(str(exc)) from None
 
